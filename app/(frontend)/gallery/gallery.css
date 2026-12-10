@@ -59,3 +59,133 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Gallery media cards */
+.gallery-media-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  background: #111;
+  cursor: pointer;
+  text-align: left;
+}
+
+.gallery-media-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.gallery-media-card:hover img {
+  transform: scale(1.04);
+}
+
+.gallery-play-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+.gallery-play-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.gallery-video-placeholder {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  background: #252525;
+  color: #fff;
+}
+
+.gallery-card-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 28px 14px 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.gallery-lightbox {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 50px 20px 24px;
+  background: rgba(0, 0, 0, 0.94);
+}
+
+.gallery-lightbox-close {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 36px;
+  cursor: pointer;
+}
+
+.gallery-lightbox-content {
+  width: min(100%, 1100px);
+  max-height: 100%;
+  text-align: center;
+}
+
+.gallery-lightbox-content img,
+.gallery-lightbox-content video {
+  display: block;
+  max-width: 100%;
+  max-height: 78vh;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.gallery-lightbox-content iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 78vh;
+  margin: 0 auto;
+  border: 0;
+}
+
+.gallery-lightbox-caption {
+  margin-top: 14px;
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 600px) {
+  .gallery-lightbox {
+    padding: 52px 12px 18px;
+  }
+
+  .gallery-lightbox-content img,
+  .gallery-lightbox-content video {
+    max-height: 70vh;
+  }
+}

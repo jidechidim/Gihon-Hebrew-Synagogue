@@ -1,15 +1,38 @@
 ﻿import { createSupabaseServerClient } from "@lib/supabase/server-client";
 import { decodeCmsPreviewData } from "@lib/cmsPreview";
+import { normalizeGallerySection } from "@lib/gallery-content";
+import GalleryMediaGrid from "../../components/GalleryMediaGrid";
 import "./gallery.css";
 
 export const revalidate = 300;
 
 const FALLBACK_ASSET_BASE = "/assets/fallback/gallery";
+
 const FALLBACK_GALLERY_PHOTOS = [
-  { image: `${FALLBACK_ASSET_BASE}/gallerypageimage1.jpeg`, image_alt: "Community gallery photo 1", caption: "" },
-  { image: `${FALLBACK_ASSET_BASE}/gallerypageimage2.jpeg`, image_alt: "Community gallery photo 2", caption: "" },
-  { image: `${FALLBACK_ASSET_BASE}/gallerypageimage3.jpeg`, image_alt: "Community gallery photo 3", caption: "" },
-  { image: `${FALLBACK_ASSET_BASE}/gallerypageimage4.jpeg`, image_alt: "Community gallery photo 4", caption: "" },
+  {
+    type: "image",
+    image: `${FALLBACK_ASSET_BASE}/gallerypageimage1.jpeg`,
+    image_alt: "Community gallery photo 1",
+    caption: "",
+  },
+  {
+    type: "image",
+    image: `${FALLBACK_ASSET_BASE}/gallerypageimage2.jpeg`,
+    image_alt: "Community gallery photo 2",
+    caption: "",
+  },
+  {
+    type: "image",
+    image: `${FALLBACK_ASSET_BASE}/gallerypageimage3.jpeg`,
+    image_alt: "Community gallery photo 3",
+    caption: "",
+  },
+  {
+    type: "image",
+    image: `${FALLBACK_ASSET_BASE}/gallerypageimage4.jpeg`,
+    image_alt: "Community gallery photo 4",
+    caption: "",
+  },
 ];
 
 const DEFAULT_GALLERY = {
@@ -18,18 +41,27 @@ const DEFAULT_GALLERY = {
   photos: FALLBACK_GALLERY_PHOTOS,
 };
 
-function pickNonEmptyString(value, fallback) {
-  if (typeof value !== "string") return fallback;
-  const trimmed = value.trim();
-  return trimmed || fallback;
+function normalizeGalleryData(rawGallery = {}) {
+  const normalized = normalizeGallerySection(rawGallery, {
+    defaultTitle: DEFAULT_GALLERY.title,
+    defaultSubtitle: DEFAULT_GALLERY.subtitle,
+  });
+
+  return {
+    ...normalized,
+    photos:
+      normalized.photos.length > 0
+        ? normalized.photos
+        : FALLBACK_GALLERY_PHOTOS,
+  };
 }
 
-function getErrorMessage(err) {
-  if (err && typeof err === "object" && "message" in err) {
-    return String(err.message);
+function getErrorMessage(error) {
+  if (error && typeof error === "object" && "message" in error) {
+    return String(error.message);
   }
 
-  return String(err);
+  return String(error);
 }
 
 function isTransientNetworkError(message) {
@@ -46,60 +78,10 @@ function isTransientNetworkError(message) {
   ].some((token) => message.includes(token));
 }
 
-function pickPhotoImage(photo) {
-  if (typeof photo === "string") return photo.trim();
-
-  const value =
-    photo?.image ||
-    photo?.url ||
-    photo?.src ||
-    photo?.path ||
-    photo?.publicUrl ||
-    "";
-
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function normalizeGalleryData(rawGallery = {}) {
-  const sourcePhotos = Array.isArray(rawGallery?.photos)
-    ? rawGallery.photos
-    : Array.isArray(rawGallery?.images)
-      ? rawGallery.images
-      : Array.isArray(rawGallery)
-        ? rawGallery
-        : [];
-
-  const photos = sourcePhotos
-    .map((photo) => {
-      const image = pickPhotoImage(photo);
-      if (!image) return null;
-
-      if (typeof photo === "string") {
-        return {
-          image,
-          image_alt: "",
-          caption: "",
-        };
-      }
-
-      return {
-        image,
-        image_alt: pickNonEmptyString(photo?.image_alt || photo?.alt, ""),
-        caption: pickNonEmptyString(photo?.caption || photo?.description, ""),
-      };
-    })
-    .filter(Boolean);
-
-  return {
-    title: pickNonEmptyString(rawGallery.title, DEFAULT_GALLERY.title),
-    subtitle: pickNonEmptyString(rawGallery.subtitle, DEFAULT_GALLERY.subtitle),
-    photos: photos.length > 0 ? photos : DEFAULT_GALLERY.photos,
-  };
-}
-
 async function getGalleryData() {
   try {
     const supabase = createSupabaseServerClient();
+
     const { data: galleryRow, error: galleryError } = await supabase
       .from("pages_content")
       .select("data")
@@ -109,9 +91,11 @@ async function getGalleryData() {
 
     if (galleryError) throw galleryError;
 
-    if (galleryRow?.data) return normalizeGalleryData(galleryRow.data);
+    if (galleryRow?.data) {
+      return normalizeGalleryData(galleryRow.data);
+    }
 
-    // Fallback to about.gallery for backward compatibility.
+    // Backward compatibility with the previous about.gallery location.
     const { data: aboutRow, error: aboutError } = await supabase
       .from("pages_content")
       .select("data")
@@ -122,13 +106,16 @@ async function getGalleryData() {
     if (aboutError) throw aboutError;
 
     return normalizeGalleryData(aboutRow?.data?.gallery || {});
-  } catch (err) {
-    const message = getErrorMessage(err);
+  } catch (error) {
+    const message = getErrorMessage(error);
 
     if (isTransientNetworkError(message)) {
       if (process.env.NODE_ENV === "development") {
-        console.info("Gallery page: Supabase unreachable, using fallback content.");
+        console.info(
+          "Gallery page: Supabase unreachable, using fallback content."
+        );
       }
+
       return DEFAULT_GALLERY;
     }
 
@@ -138,20 +125,26 @@ async function getGalleryData() {
 }
 
 function readPreviewData(searchParams) {
-  if (!searchParams || searchParams.cmsPreview !== "1") return null;
+  if (!searchParams || searchParams.cmsPreview !== "1") {
+    return null;
+  }
 
   const encodedPayload = Array.isArray(searchParams.previewData)
     ? searchParams.previewData[0]
     : searchParams.previewData;
 
   const decoded = decodeCmsPreviewData(encodedPayload);
+
   return decoded && typeof decoded === "object" ? decoded : null;
 }
 
 export default async function GalleryPage({ searchParams }) {
   const resolvedSearchParams = await searchParams;
   const previewData = readPreviewData(resolvedSearchParams);
-  const gallery = previewData ? normalizeGalleryData(previewData) : await getGalleryData();
+
+  const gallery = previewData
+    ? normalizeGalleryData(previewData)
+    : await getGalleryData();
 
   return (
     <main className="page gallery-page" id="main">
@@ -164,22 +157,7 @@ export default async function GalleryPage({ searchParams }) {
 
       <section className="gallery-section">
         <div className="container">
-          {gallery.photos.length > 0 ? (
-            <div className="gallery-grid">
-              {gallery.photos.map((photo, index) => (
-                <figure className="gallery-card" key={`gallery-page-photo-${index}`}>
-                  <img
-                    src={photo.image}
-                    alt={photo.image_alt || `Gallery photo ${index + 1}`}
-                    loading="lazy"
-                  />
-                  {photo.caption ? <figcaption>{photo.caption}</figcaption> : null}
-                </figure>
-              ))}
-            </div>
-          ) : (
-            <p className="gallery-empty center">No gallery photos added yet.</p>
-          )}
+          <GalleryMediaGrid items={gallery.photos} />
         </div>
       </section>
     </main>
